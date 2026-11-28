@@ -1,7 +1,9 @@
 /**
  * OpenStreetMap places provider for Location Finds.
  *
- *   Stores:     Overpass API (OSM shop=clothes / boutique / bridal / ...)
+ *   Stores:     Overpass API (OSM shop=clothes / boutique / bridal / shoes /
+ *               jewelry / ...), plus markets and malls (amenity=marketplace,
+ *               shop=mall) for the "fashion streets & markets" strip
  *   Geocoding:  Nominatim (city, locality or PIN code typed by the user)
  *
  * Both are free and need no API key. Their usage policies ask for an
@@ -14,12 +16,21 @@
 
 const env = require('../../config/env');
 
-// OSM shop values that sell clothing. Tailors, fabric and shoe shops are left
-// out: they don't help someone who needs an outfit today.
-const FASHION_SHOPS = ['clothes', 'boutique', 'fashion', 'department_store', 'bridal', 'wedding', 'sari', 'saree'];
+// OSM shop values that sell clothing, and the accessory and footwear shops
+// that complete an outfit. Tailors and fabric shops are left out.
+const CLOTHING_SHOPS = ['clothes', 'boutique', 'fashion', 'department_store', 'bridal', 'wedding', 'sari', 'saree'];
+const ACCESSORY_SHOPS = ['shoes', 'jewelry', 'bag', 'fashion_accessories', 'accessories', 'watches'];
+const FASHION_SHOPS = [...CLOTHING_SHOPS, ...ACCESSORY_SHOPS];
 
 const ID_PATTERN = /^osm-(node|way|relation)-(\d{1,15})$/;
-const TIMEOUT_MS = 25000;
+const TIMEOUT_MS = 30000;
+
+// Markets and malls: places to browse many shops at once.
+const marketKind = (tags) => {
+  if (tags.amenity === 'marketplace') return 'market';
+  if (tags.shop === 'mall') return 'mall';
+  return null;
+};
 
 function providerError(message, statusCode = 503) {
   const err = new Error(message);
@@ -46,6 +57,16 @@ function parseUrl(raw) {
   } catch {
     return null;
   }
+}
+
+// A photo the mapper attached: a direct image link or a Wikimedia Commons file.
+function parseImage(tags) {
+  const commons = firstValue(tags.wikimedia_commons);
+  if (/^File:.+\.(jpe?g|png|webp)$/i.test(commons)) {
+    return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(commons.slice(5))}?width=640`;
+  }
+  const url = parseUrl(tags.image);
+  return url && /\.(jpe?g|png|webp)(\?|$)/i.test(url) ? url : null;
 }
 
 function parseInstagram(raw) {
@@ -103,6 +124,10 @@ function normaliseElement(el) {
     id: `osm-${el.type}-${el.id}`,
     name: name.slice(0, 120),
     location: { lat, lng },
+    // 'market' / 'mall' for browsing spots; null for a single store.
+    kind: marketKind(tags),
+    street: tags['addr:street'] ? tags['addr:street'].trim().slice(0, 120) : null,
+    area: (tags['addr:suburb'] || tags['addr:neighbourhood'] || tags['addr:quarter'] || tags['addr:place'] || '').trim().slice(0, 120) || null,
     shop: tags.shop,
     clothes: tags.clothes ? tags.clothes.split(';') : [],
     placeTypes: [],
@@ -117,7 +142,7 @@ function normaliseElement(el) {
     rating: null,
     ratingCount: null,
     openNow: null,
-    imageUrl: null,
+    imageUrl: parseImage(tags),
     details: {
       email: parseEmail(tags.email || tags['contact:email']),
       instagram: parseInstagram(tags['contact:instagram'] || tags.instagram),
@@ -132,14 +157,14 @@ function normaliseElement(el) {
 function createOsmProvider({ fetchImpl = (...args) => globalThis.fetch(...args) } = {}) {
   const headers = { 'User-Agent': env.OSM_USER_AGENT, Accept: 'application/json' };
 
-  async function overpassOnce(endpoint, query) {
+  async function overpassOnce(endpoint, query, cancelSignal) {
     let res;
     try {
       res = await fetchImpl(endpoint, {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ data: query }).toString(),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: cancelSignal ? AbortSignal.any([cancelSignal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {
       throw Object.assign(providerError('The store directory took too long to respond. Please try again.', 504), { transient: true });
@@ -156,19 +181,23 @@ function createOsmProvider({ fetchImpl = (...args) => globalThis.fetch(...args) 
     return data.elements;
   }
 
-  // Try each configured Overpass instance in turn while they report being busy.
+  // Public Overpass servers are often overloaded, so the query goes to every
+  // configured instance at once and the first good answer wins; the others
+  // are cancelled. Only when all of them fail is an error returned.
   async function overpass(query) {
-    let lastError;
-    for (const endpoint of env.OVERPASS_API_URLS) {
-      try {
-        return await overpassOnce(endpoint, query);
-      } catch (err) {
-        lastError = err;
-        if (!err.transient) break;
-      }
+    const controllers = env.OVERPASS_API_URLS.map(() => new AbortController());
+    try {
+      return await Promise.any(env.OVERPASS_API_URLS.map((endpoint, i) => overpassOnce(endpoint, query, controllers[i].signal)));
+    } catch (err) {
+      const errors = err.errors || [err];
+      // Prefer a "busy" message over a timeout, and either over a generic one.
+      const pick = errors.find((e) => e.statusCode === 503 && e.transient)
+        || errors.find((e) => e.transient) || errors[0];
+      delete pick.transient;
+      throw pick;
+    } finally {
+      controllers.forEach((c) => c.abort());
     }
-    delete lastError.transient;
-    throw lastError;
   }
 
   return {
@@ -181,8 +210,13 @@ function createOsmProvider({ fetchImpl = (...args) => globalThis.fetch(...args) 
 
     async searchNearby({ lat, lng, radiusKm }) {
       const radiusM = Math.round(radiusKm * 1000);
+      const around = `(around:${radiusM},${lat},${lng})`;
       const shops = FASHION_SHOPS.join('|');
-      const query = `[out:json][timeout:25];nwr["shop"~"^(${shops})$"](around:${radiusM},${lat},${lng});out center tags;`;
+      const query = '[out:json][timeout:25];('
+        + `nwr["shop"~"^(${shops})$"]${around};`
+        + `nwr["shop"="mall"]${around};`
+        + `nwr["amenity"="marketplace"]${around};`
+        + ');out center tags;';
       const elements = await overpass(query);
       return elements.map(normaliseElement).filter(Boolean);
     },
@@ -192,7 +226,8 @@ function createOsmProvider({ fetchImpl = (...args) => globalThis.fetch(...args) 
       if (!match) return null;
       const elements = await overpass(`[out:json][timeout:25];${match[1]}(${match[2]});out center tags;`);
       const store = elements.map(normaliseElement).find(Boolean);
-      return store && FASHION_SHOPS.includes(elements[0].tags?.shop) ? store : null;
+      const tags = elements[0]?.tags || {};
+      return store && (FASHION_SHOPS.includes(tags.shop) || marketKind(tags)) ? store : null;
     },
 
     isValidStoreId: (id) => ID_PATTERN.test(id),
@@ -228,4 +263,4 @@ function createOsmProvider({ fetchImpl = (...args) => globalThis.fetch(...args) 
   };
 }
 
-module.exports = { createOsmProvider, normaliseElement, FASHION_SHOPS };
+module.exports = { createOsmProvider, normaliseElement, FASHION_SHOPS, parseImage };

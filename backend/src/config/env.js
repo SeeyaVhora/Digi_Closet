@@ -67,11 +67,14 @@ const env = {
   // Location Finds (nearby fashion stores) uses OpenStreetMap: Overpass for
   // stores and Nominatim for typed places. Both are free and keyless; their
   // usage policies ask for an identifying User-Agent. Overpass instances
-  // (comma-separated) are tried in order while one reports it is busy.
-  OVERPASS_API_URLS: (process.env.OVERPASS_API_URL || 'https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter')
+  // (comma-separated) are all queried at once and the first answer wins.
+  OVERPASS_API_URLS: (process.env.OVERPASS_API_URL || 'https://overpass-api.de/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter,https://overpass.private.coffee/api/interpreter,https://overpass.kumi.systems/api/interpreter')
     .split(',').map((url) => url.trim()).filter(Boolean),
   NOMINATIM_API_URL: (process.env.NOMINATIM_API_URL || 'https://nominatim.openstreetmap.org').replace(/\/+$/, ''),
   OSM_USER_AGENT: process.env.OSM_USER_AGENT || 'DigiCloset/1.0 (location-finds)',
+  // Optional: with a Google Places API (New) key, nearby stores come from
+  // Google Maps instead, with store photos, ratings and open-now status.
+  GOOGLE_PLACES_API_KEY: process.env.GOOGLE_PLACES_API_KEY || '',
 
   // Only "serpapi" (Google Shopping via serpapi.com) is implemented today.
   PRODUCT_SEARCH_PROVIDER: process.env.PRODUCT_SEARCH_PROVIDER || 'serpapi',
