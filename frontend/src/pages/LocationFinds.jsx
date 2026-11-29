@@ -4,14 +4,14 @@ import {
 } from 'lucide-react';
 import useGeolocation from '../hooks/useGeolocation';
 import useNearbyStores from '../hooks/useNearbyStores';
-import PageHeader from '../components/PageHeader';
-import Card from '../components/Card';
 import Button from '../components/Button';
 import Input from '../components/Input';
 import LoadingSpinner from '../components/LoadingSpinner';
 import StoreCard from '../components/StoreCard';
 import StoreDetails from '../components/StoreDetails';
 import FashionSpots from '../components/FashionSpots';
+import RoutePanel from '../components/RoutePanel';
+import api, { getErrorMessage } from '../services/api';
 import { LocationRadar, CyclingText, CountUp, SwingingHanger } from '../components/LocationFindsBits';
 import { CategoryArt } from '../components/LocationFindsArt';
 import {
@@ -22,6 +22,14 @@ import '../styles/location-finds.css';
 
 // Leaflet loads in its own chunk; the map is shown under the search from the start.
 const NearbyStoresMap = lazy(() => import('../components/NearbyStoresMap'));
+
+// Shown over the hero photo: the moments this page is for.
+const HERO_MOMENTS = [
+  'Online order didn’t arrive in time for the occasion?',
+  'Last-minute shopping?',
+  'Want to explore the shopping streets around you?',
+  'Spilled coffee on your shirt right before an interview, and don’t know where to look?',
+];
 
 const SORTS = [
   { id: 'nearest', label: 'Nearest first', icon: Footprints },
@@ -81,18 +89,21 @@ export default function LocationFinds() {
   const [surpriseId, setSurpriseId] = useState(null);
   const [shortlist, setShortlist] = useState(() => new Set());
   const [detailsStore, setDetailsStore] = useState(null);
+  // In-app directions: { target, mode, route, loading, error } or null.
+  const [directions, setDirections] = useState(null);
+  const routeRequest = useRef(0);
   const placeInputRef = useRef(null);
   const mapRef = useRef(null);
 
   const busy = locating || loading;
 
   const resetView = () => {
-    setFilter('all');
     setSelectedId(null);
     setSelectedSpotId(null);
     setDetailsStore(null);
     setOccasionNote('');
     setShortlist(new Set());
+    setDirections(null);
   };
 
   // Pre-select the filter for the chosen occasion, but only if such stores exist.
@@ -162,7 +173,10 @@ export default function LocationFinds() {
   const sorts = SORTS.filter((s) => !s.needsRatings || result?.hasRatings);
   const activeSort = sorts.some((s) => s.id === sort) ? sort : 'nearest';
   const shortlistCount = (result?.stores || []).filter((s) => shortlist.has(s.id)).length;
-  const activeFilter = filter === 'shortlist' && !shortlistCount ? 'all' : filter;
+  // Falls back to "All" when the picked category has no stores here.
+  const activeFilter = (filter === 'shortlist' && !shortlistCount) || (result && CATEGORY_BY_ID[filter] && !counts[filter])
+    ? 'all'
+    : filter;
   const spots = result?.spots || [];
   const selectedSpot = spots.find((s) => s.id === selectedSpotId) || null;
 
@@ -221,6 +235,39 @@ export default function LocationFinds() {
     setTimeout(() => setSurpriseId((id) => (id === pick.id ? null : id)), 1400);
   };
 
+  // Route from the search point to a store or fashion spot, drawn on our map.
+  const loadRoute = async (target, mode) => {
+    if (!center) return;
+    const id = ++routeRequest.current;
+    setDirections({ target, mode, route: null, loading: true, error: '' });
+    try {
+      const { data } = await api.get('/location-finds/route', {
+        params: {
+          fromLat: center.lat, fromLng: center.lng, toLat: target.location.lat, toLng: target.location.lng, mode,
+        },
+      });
+      if (id === routeRequest.current) setDirections({ target, mode, route: data.data.route, loading: false, error: '' });
+    } catch (err) {
+      if (id === routeRequest.current) {
+        setDirections({ target, mode, route: null, loading: false, error: getErrorMessage(err, 'Could not load directions. Please try again.') });
+      }
+    }
+  };
+
+  const openDirections = (target) => {
+    setDetailsStore(null);
+    if (target.primaryCategory) {
+      setSelectedId(target.id);
+      setSelectedSpotId(null);
+    } else {
+      setSelectedSpotId(null);
+      setSelectedId(null);
+    }
+    // Short trips default to walking, longer ones to driving.
+    loadRoute(target, (target.distanceKm ?? 0) > 2 ? 'drive' : 'walk');
+    revealMap(mapRef.current);
+  };
+
   const locationLabel = center?.label ? `Near ${center.label}` : 'Near your current location';
   const radiusKm = result?.radiusKm ?? SEARCH_RADIUS_KM;
 
@@ -230,25 +277,115 @@ export default function LocationFinds() {
 
   return (
     <div className="animate-fade-in lf-page">
-      <PageHeader
-        eyebrow="Discover"
-        title="The outfit you need, around the corner."
-        subtitle={`Clothing stores, boutiques, accessory shops and fashion streets within ${SEARCH_RADIUS_KM} km, for when it can’t wait for delivery.`}
-        image="/images/editorial/neutral-rail.jpg"
-        variant="reverse"
-      />
+      <header className="lf-hero">
+        <span className="lf-hero__eyebrow">Location Finds</span>
+        <h1 className="lf-hero__title">Fashion is closer than you think.</h1>
+        <p className="lf-hero__text">Discover fashion stores around you. Find your style wherever life takes you.</p>
+        <div className="lf-hero__media">
+          <img
+            src="/images/location-finds/hero.jpg"
+            alt="A woman in a cream coat and trousers walks past a boutique with gold-framed glass doors"
+            width="1248"
+            height="832"
+          />
+          <ul className="lf-hero__moments" aria-label="When Location Finds helps">
+            {HERO_MOMENTS.map((moment, i) => (
+              <li key={moment} style={{ '--i': i }}>{moment}</li>
+            ))}
+          </ul>
+        </div>
+        <p className="lf-hero__tagline">Fashion, right around you.</p>
+      </header>
 
-      {/* The interactive search card stays on top; results build up below it. */}
-      <Card className="lf-intro section">
-        <LocationRadar active={busy} />
-        <h2 className="lf-intro__title" role="status">
-          {locating && <CyclingText messages={LOCATING_MESSAGES} />}
-          {loading && <CyclingText messages={SEARCHING_MESSAGES} />}
-          {!busy && 'Find fashion stores around you.'}
-        </h2>
-        <p className="lf-intro__text">
-          Clothing stores, boutiques, accessory shops and fashion streets within {SEARCH_RADIUS_KM} km of you.
-        </p>
+      {/* One continuous finder under the hero: the search (heading, stores
+          near you with category chips, occasion, location or place), then the
+          map, fashion streets and stores. */}
+      <section className="lf-block lf-search" aria-label="Search for stores">
+        <div className="lf-search__head">
+          <LocationRadar active={busy} size="lg" />
+          <div className="lf-search__intro">
+            <span className="eyebrow">Search</span>
+            <h2 className="lf-block__title" role="status">
+              {locating && <CyclingText messages={LOCATING_MESSAGES} />}
+              {loading && <CyclingText messages={SEARCHING_MESSAGES} />}
+              {!busy && 'Find fashion stores around you.'}
+            </h2>
+            <p className="lf-block__text">
+              Clothing stores, boutiques, accessory shops and fashion streets within {SEARCH_RADIUS_KM} km of you.
+            </p>
+          </div>
+        </div>
+
+        <div className="lf-filterbar" role="group" aria-label="Stores near you">
+            <div className="lf-block__head">
+              <div>
+                <span className="eyebrow lf-toolbar__eyebrow">
+                  <MapPin size={12} aria-hidden="true" /> {result ? locationLabel : 'Stores on the map'}
+                </span>
+                <h2 className="lf-block__title">
+                  {result && result.count > 0
+                    ? <><CountUp value={result.count} /> fashion {result.count === 1 ? 'store' : 'stores'} within {radiusKm} km</>
+                    : <>Fashion stores within {radiusKm} km</>}
+                </h2>
+                {closest ? (
+                  <p className="lf-block__text">
+                    The closest is <strong>{closest.name}</strong>, {formatDistance(closest.distanceKm)} away
+                    {' '}(about a {walkMinutes(closest.distanceKm, WALK_KMH)} min walk)
+                  </p>
+                ) : (
+                  <p className="lf-block__text">Pick what you’re after, then search below. Matching stores show up on the map.</p>
+                )}
+                {result && result.totalFound > result.count && (
+                  <p className="lf-toolbar__note">
+                    {result.totalFound} stores are listed in this area. These are the {result.count} with the clearest details.
+                  </p>
+                )}
+              </div>
+              {result && (
+                <div className="lf-block__actions">
+                  <button type="button" className="lf-surprise" onClick={surpriseMe} disabled={!visibleStores.length}>
+                    <Dices size={15} className="lf-surprise__die" aria-hidden="true" /> Surprise me
+                  </button>
+                  <Button variant="ghost" onClick={refresh} loading={loading} disabled={busy} aria-label="Refresh results" className="lf-refresh">
+                    {!loading && <RefreshCw size={15} />} Refresh
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {occasionNote && <p className="lf-occasion-note" role="status"><Lightbulb size={14} aria-hidden="true" /> {occasionNote}</p>}
+
+            <div className="filter-bar lf-filters" role="toolbar" aria-label="Filter by category">
+              <button
+                className={`filter-chip ${activeFilter === 'all' ? 'filter-chip--active' : ''}`}
+                aria-pressed={activeFilter === 'all'}
+                onClick={() => chooseFilter('all')}
+              >
+                <LayoutGrid size={14} aria-hidden="true" /> All {result && <span className="lf-chip__count">{result.count}</span>}
+              </button>
+              {STORE_CATEGORIES.filter((c) => !result || counts[c.id]).map((c) => (
+                <button
+                  key={c.id}
+                  className={`filter-chip ${activeFilter === c.id ? 'filter-chip--active' : ''}`}
+                  aria-pressed={activeFilter === c.id}
+                  onClick={() => chooseFilter(c.id)}
+                  style={{ '--pin': c.color }}
+                >
+                  <CategoryArt id={c.id} size={22} className="lf-chip__art" /> {c.short}
+                  {result && <span className="lf-chip__count">{counts[c.id]}</span>}
+                </button>
+              ))}
+              {shortlistCount > 0 && (
+                <button
+                  className={`filter-chip lf-chip--shortlist ${activeFilter === 'shortlist' ? 'filter-chip--active' : ''}`}
+                  aria-pressed={activeFilter === 'shortlist'}
+                  onClick={() => chooseFilter('shortlist')}
+                >
+                  <Heart size={13} fill="currentColor" /> Shortlist <span className="lf-chip__count" key={shortlistCount}>{shortlistCount}</span>
+                </button>
+              )}
+            </div>
+        </div>
 
         <div className="lf-occasions" role="radiogroup" aria-label="What's the occasion? (optional)">
           <p className="lf-occasions__label">What’s the occasion? <span>(optional)</span></p>
@@ -271,20 +408,21 @@ export default function LocationFinds() {
           </div>
         </div>
 
-        <Button size="lg" onClick={handleUseLocation} loading={locating} disabled={busy} className="lf-intro__cta">
-          {!locating && <LocateFixed size={16} />} {locating ? 'Finding you…' : 'Use my current location'}
-        </Button>
+        <div className="lf-search__actions">
+          <Button size="lg" onClick={handleUseLocation} loading={locating} disabled={busy} className="lf-intro__cta">
+            {!locating && <LocateFixed size={16} />} {locating ? 'Finding you…' : 'Use my current location'}
+          </Button>
+          <span className="lf-search__or">or</span>
+          <PlaceSearch value={place} onChange={setPlace} onSubmit={handlePlaceSubmit} disabled={busy} inputRef={placeInputRef} />
+        </div>
 
         {locationError && <div className="alert alert--error lf-intro__alert" role="alert">{locationError}</div>}
-
-        <div className="lf-intro__divider"><span>or search a place</span></div>
-        <PlaceSearch value={place} onChange={setPlace} onSubmit={handlePlaceSubmit} disabled={busy} inputRef={placeInputRef} />
 
         <p className="lf-intro__privacy">
           <ShieldCheck size={13} aria-hidden="true" />
           Your location is only used for this search and is never saved. Store lookups send your position rounded to about 100 m.
         </p>
-      </Card>
+      </section>
 
       {error && (
         <div className="alert alert--error section" role="alert">
@@ -293,38 +431,9 @@ export default function LocationFinds() {
         </div>
       )}
 
-      {result && (
-        <section className="lf-toolbar section">
-          <div className="lf-toolbar__where">
-            <span className="eyebrow lf-toolbar__eyebrow"><MapPin size={12} aria-hidden="true" /> {locationLabel}</span>
-            <p className="lf-toolbar__radius">
-              {result.count > 0
-                ? <><CountUp value={result.count} /> fashion {result.count === 1 ? 'store' : 'stores'} within {radiusKm} km</>
-                : <>Fashion stores within {radiusKm} km</>}
-            </p>
-            {closest && (
-              <p className="lf-toolbar__closest">
-                The closest is <strong>{closest.name}</strong>, {formatDistance(closest.distanceKm)} away
-                {' '}(about a {walkMinutes(closest.distanceKm, WALK_KMH)} min walk)
-              </p>
-            )}
-            {result.totalFound > result.count && (
-              <p className="lf-toolbar__note">
-                {result.totalFound} stores are listed in this area. These are the {result.count} with the clearest details.
-              </p>
-            )}
-          </div>
-          <div className="lf-toolbar__actions">
-            <Button variant="ghost" onClick={refresh} loading={loading} disabled={busy} aria-label="Refresh results" className="lf-refresh">
-              {!loading && <RefreshCw size={15} />} Refresh
-            </Button>
-          </div>
-        </section>
-      )}
-
       {/* One map under the search card: the whole of India (or the shared
           location) before a search, then the stores and fashion streets. */}
-      <div className={`lf-map-wrap lf-map-wrap--full section ${loading && result ? 'lf-results--loading' : ''}`} ref={mapRef}>
+      <div className={`lf-block lf-map-wrap lf-map-wrap--full ${loading && result ? 'lf-results--loading' : ''}`} ref={mapRef}>
         <Suspense fallback={<div className="lf-map lf-map--loading"><LoadingSpinner size="sm" /></div>}>
           {result ? (
             <NearbyStoresMap
@@ -338,23 +447,38 @@ export default function LocationFinds() {
               onSelect={selectFromMap}
               onSelectSpot={selectSpot}
               onOpenDetails={setDetailsStore}
+              onDirections={openDirections}
+              route={directions?.route || null}
               categoryLabels={categoryLabels}
             />
           ) : (
             <NearbyStoresMap center={previewCenter} radiusKm={SEARCH_RADIUS_KM} busy={busy} />
           )}
         </Suspense>
+        {result && directions && (
+          <RoutePanel
+            target={directions.target}
+            origin={center}
+            mode={directions.mode}
+            route={directions.route}
+            loading={directions.loading}
+            error={directions.error}
+            onModeChange={(mode) => loadRoute(directions.target, mode)}
+            onRetry={() => loadRoute(directions.target, directions.mode)}
+            onClose={() => { routeRequest.current += 1; setDirections(null); }}
+          />
+        )}
       </div>
 
       {result && (
         <>
 
           {spots.length > 0 && (
-            <FashionSpots spots={spots} selectedId={selectedSpotId} onSelect={selectSpot} />
+            <FashionSpots spots={spots} selectedId={selectedSpotId} onSelect={selectSpot} onDirections={openDirections} />
           )}
 
           {result.count === 0 ? (
-            <div className="lf-empty section">
+            <div className="lf-block lf-empty">
               <SwingingHanger />
               <h3 className="lf-empty__title">Not a single hanger in sight</h3>
               <p className="lf-empty__text">
@@ -364,68 +488,32 @@ export default function LocationFinds() {
               <Button onClick={() => placeInputRef.current?.focus()}><Search size={15} /> Try another location</Button>
             </div>
           ) : (
-            <section className="lf-stores section" aria-label="Stores">
-              <div className="lf-stores__head">
+            <section className="lf-block lf-stores" aria-label="Stores">
+              <div className="lf-block__head">
                 <div>
-                  <span className="eyebrow">Stores on the map</span>
-                  <h2 className="lf-stores__title">
+                  <span className="eyebrow">Stores</span>
+                  <h2 className="lf-block__title">
                     {visibleStores.length} {visibleStores.length === 1 ? 'store' : 'stores'}
                     {activeFilter === 'shortlist' && <> · your shortlist</>}
                     {CATEGORY_BY_ID[activeFilter] && <> · {CATEGORY_BY_ID[activeFilter].short}</>}
                   </h2>
                 </div>
-                <button type="button" className="lf-surprise" onClick={surpriseMe} disabled={!visibleStores.length}>
-                  <Dices size={15} className="lf-surprise__die" aria-hidden="true" /> Surprise me
-                </button>
-              </div>
-
-              {occasionNote && <p className="lf-occasion-note" role="status"><Lightbulb size={14} aria-hidden="true" /> {occasionNote}</p>}
-
-              <div className="filter-bar lf-filters" role="toolbar" aria-label="Filter by category">
-                <button
-                  className={`filter-chip ${activeFilter === 'all' ? 'filter-chip--active' : ''}`}
-                  aria-pressed={activeFilter === 'all'}
-                  onClick={() => chooseFilter('all')}
-                >
-                  <LayoutGrid size={14} aria-hidden="true" /> All <span className="lf-chip__count">{result.count}</span>
-                </button>
-                {STORE_CATEGORIES.filter((c) => counts[c.id]).map((c) => (
-                  <button
-                    key={c.id}
-                    className={`filter-chip ${activeFilter === c.id ? 'filter-chip--active' : ''}`}
-                    aria-pressed={activeFilter === c.id}
-                    onClick={() => chooseFilter(c.id)}
-                    style={{ '--pin': c.color }}
-                  >
-                    <CategoryArt id={c.id} size={22} className="lf-chip__art" /> {c.short} <span className="lf-chip__count">{counts[c.id]}</span>
-                  </button>
-                ))}
-                {shortlistCount > 0 && (
-                  <button
-                    className={`filter-chip lf-chip--shortlist ${activeFilter === 'shortlist' ? 'filter-chip--active' : ''}`}
-                    aria-pressed={activeFilter === 'shortlist'}
-                    onClick={() => chooseFilter('shortlist')}
-                  >
-                    <Heart size={13} fill="currentColor" /> Shortlist <span className="lf-chip__count" key={shortlistCount}>{shortlistCount}</span>
-                  </button>
+                {sorts.length > 1 && (
+                  <div className="filter-bar filter-bar--compact lf-sorts" role="radiogroup" aria-label="Sort stores">
+                    {sorts.map((s) => (
+                      <button
+                        key={s.id}
+                        role="radio"
+                        aria-checked={activeSort === s.id}
+                        className={`filter-chip ${activeSort === s.id ? 'filter-chip--active' : ''}`}
+                        onClick={() => setSort(s.id)}
+                      >
+                        <s.icon size={13} aria-hidden="true" /> {s.label}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
-
-              {sorts.length > 1 && (
-                <div className="filter-bar filter-bar--compact lf-sorts" role="radiogroup" aria-label="Sort stores">
-                  {sorts.map((s) => (
-                    <button
-                      key={s.id}
-                      role="radio"
-                      aria-checked={activeSort === s.id}
-                      className={`filter-chip ${activeSort === s.id ? 'filter-chip--active' : ''}`}
-                      onClick={() => setSort(s.id)}
-                    >
-                      <s.icon size={13} aria-hidden="true" /> {s.label}
-                    </button>
-                  ))}
-                </div>
-              )}
 
               {/* Keyed so the cards deal in again when the filter or sort changes. */}
               <div className={`lf-grid ${loading ? 'lf-results--loading' : ''}`} key={`${activeFilter}:${activeSort}`}>
@@ -444,6 +532,7 @@ export default function LocationFinds() {
                     onSelect={selectFromList}
                     onOpenDetails={setDetailsStore}
                     onToggleShortlist={toggleShortlist}
+                    onDirections={openDirections}
                   />
                 ))}
               </div>
@@ -466,6 +555,7 @@ export default function LocationFinds() {
         categoryLabels={categoryLabels}
         source={result?.source}
         onClose={() => setDetailsStore(null)}
+        onDirections={openDirections}
       />
     </div>
   );
