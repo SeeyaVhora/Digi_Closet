@@ -7,6 +7,7 @@ const { classifyStore } = require('../src/services/locationFinds/storeClassifier
 const { createOsmProvider, normaliseElement, parseImage } = require('../src/services/locationFinds/osmProvider');
 const { normalisePlace, createGooglePlacesProvider, withOsmFallback } = require('../src/services/locationFinds/googlePlacesProvider');
 const { createLocationFindsService, MAX_RESULTS } = require('../src/services/locationFinds');
+const { createRouter, describeStep } = require('../src/services/locationFinds/routing');
 
 const JAIPUR = { lat: 26.9124, lng: 75.7873 };
 
@@ -330,4 +331,44 @@ test('service finds fashion streets, clusters and markets, and keeps markets out
   assert.equal(third.type, 'market');
   assert.equal(third.name, 'Johari Bazaar');
   assert.ok(!result.spots.some((s) => s.name === 'Quiet Lane'), 'one shop does not make a fashion street');
+});
+
+// --- directions ----------------------------------------------------------
+
+test('route steps read as plain instructions', () => {
+  assert.equal(describeStep({ maneuver: { type: 'depart' }, name: 'MI Road' }), 'Head out along MI Road');
+  assert.equal(describeStep({ maneuver: { type: 'turn', modifier: 'left' }, name: 'Station Road' }), 'Turn left onto Station Road');
+  assert.equal(describeStep({ maneuver: { type: 'turn', modifier: 'slight right' }, name: '' }), 'Turn slightly right');
+  assert.equal(describeStep({ maneuver: { type: 'roundabout', exit: 2 }, name: 'Tonk Road' }), 'At the roundabout, take exit 2 onto Tonk Road');
+  assert.equal(describeStep({ maneuver: { type: 'arrive' }, name: '' }), 'Arrive at the store');
+});
+
+test('router rounds the start, converts the path for Leaflet and reports no-route', async () => {
+  let calledUrl = '';
+  const router = createRouter({
+    fetchImpl: async (url) => {
+      calledUrl = url;
+      return {
+        ok: true,
+        json: async () => ({
+          code: 'Ok',
+          routes: [{
+            distance: 1234.4,
+            duration: 900.6,
+            geometry: { coordinates: [[75.7873, 26.9124], [75.79, 26.92]] },
+            legs: [{ steps: [{ maneuver: { type: 'depart' }, name: 'MI Road', distance: 1234.4 }] }],
+          }],
+        }),
+      };
+    },
+  });
+  const route = await router.route({ from: { lat: 26.91237, lng: 75.78731 }, to: { lat: 26.92, lng: 75.79 }, mode: 'walk' });
+  assert.match(calledUrl, /routed-foot\/route\/v1\/driving\/75\.787,26\.912;75\.79,26\.92/);
+  assert.equal(route.distanceM, 1234);
+  assert.equal(route.durationS, 901);
+  assert.deepEqual(route.path[0], [26.9124, 75.7873]);
+  assert.equal(route.steps[0].instruction, 'Head out along MI Road');
+
+  const none = createRouter({ fetchImpl: async () => ({ ok: true, json: async () => ({ code: 'NoRoute', routes: [] }) }) });
+  await assert.rejects(none.route({ from: JAIPUR, to: JAIPUR, mode: 'drive' }), /No driving route/);
 });
