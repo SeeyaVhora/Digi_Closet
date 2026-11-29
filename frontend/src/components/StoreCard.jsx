@@ -4,7 +4,7 @@ import Badge from './Badge';
 import Button from './Button';
 import { CategoryArt, FashionArt } from './LocationFindsArt';
 import { CATEGORY_BY_ID, SEARCH_RADIUS_KM, WALK_KMH } from '../constants/locationFinds';
-import { formatDistance, directionsUrl, walkMinutes } from '../utils/location';
+import { formatDistance, walkMinutes } from '../utils/location';
 
 const hostname = (url) => {
   try {
@@ -21,7 +21,7 @@ const hostname = (url) => {
  */
 export default function StoreCard({
   store, index = 0, categoryLabels, selected, inSpot, closest, shortlisted, surprise,
-  onSelect, onOpenDetails, onToggleShortlist, radiusKm = SEARCH_RADIUS_KM,
+  onSelect, onOpenDetails, onToggleShortlist, onDirections, radiusKm = SEARCH_RADIUS_KM,
 }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const category = CATEGORY_BY_ID[store.primaryCategory] || CATEGORY_BY_ID['all-fashion'];
@@ -118,9 +118,9 @@ export default function StoreCard({
         </div>
 
         <div className="lf-card__actions">
-          <a className="btn btn--primary btn--sm lf-go" href={directionsUrl(store)} target="_blank" rel="noopener noreferrer" aria-label={`Get directions to ${store.name}`}>
+          <button type="button" className="btn btn--primary btn--sm lf-go" onClick={() => onDirections(store)} aria-label={`Directions to ${store.name} on the map`}>
             <Navigation size={13} /> Directions
-          </a>
+          </button>
           {store.phone && (
             <a className="btn btn--ghost btn--sm" href={`tel:${store.phone.tel}`} aria-label={`Call ${store.name}`}>
               <Phone size={13} /> Call

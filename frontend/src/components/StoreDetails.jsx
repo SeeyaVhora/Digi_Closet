@@ -7,7 +7,7 @@ import Modal from './Modal';
 import Badge from './Badge';
 import LoadingSpinner from './LoadingSpinner';
 import { CATEGORY_BY_ID, CATEGORY_BASIS_NOTE, WALK_KMH } from '../constants/locationFinds';
-import { formatDistance, directionsUrl, walkMinutes } from '../utils/location';
+import { formatDistance, walkMinutes } from '../utils/location';
 import { CategoryArt } from './LocationFindsArt';
 
 function CopyButton({ text }) {
@@ -49,7 +49,7 @@ function Row({ icon: Icon, label, children }) {
  * payments, accessibility, source link). Render with key={store.id} so each
  * store starts fresh.
  */
-export default function StoreDetails({ store, categoryLabels, source, onClose }) {
+export default function StoreDetails({ store, categoryLabels, source, onClose, onDirections }) {
   const [details, setDetails] = useState(null);
   const [loadingDetails, setLoadingDetails] = useState(Boolean(store));
 
@@ -93,9 +93,9 @@ export default function StoreDetails({ store, categoryLabels, source, onClose })
         {info.description && <p className="lf-details__description">{info.description}</p>}
 
         <div className="lf-details__actions">
-          <a className="btn btn--primary btn--md" href={directionsUrl(info)} target="_blank" rel="noopener noreferrer">
-            <Navigation size={15} /> Get directions
-          </a>
+          <button type="button" className="btn btn--primary btn--md" onClick={() => onDirections(store)}>
+            <Navigation size={15} /> Directions on the map
+          </button>
           {info.phone && (
             <a className="btn btn--outline btn--md" href={`tel:${info.phone.tel}`}>
               <Phone size={15} /> Call store
