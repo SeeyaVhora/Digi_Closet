@@ -16,19 +16,66 @@
 .lf-art { display: inline-flex; flex-shrink: 0; line-height: 0; }
 .lf-art svg { display: block; overflow: visible; }
 
-/* ===== Hero: top of the Location Finds page ===== */
+/* ===== Wallpaper + hero ===== */
+/* The page's own padding (see layout.css .main-layout__main), so the
+   wallpaper and sheet can reach the edges of the content column. */
+.lf-page {
+  --lf-pad-x: var(--space-4);
+  --lf-pad-top: var(--space-6);
+  --lf-pad-bottom: var(--space-16);
+  --lf-topbar: 4.25rem;
+  position: relative;
+  isolation: isolate;
+}
+@media (min-width: 1024px) {
+  .lf-page { --lf-pad-x: var(--space-10); --lf-pad-top: var(--space-10); --lf-pad-bottom: var(--space-20); }
+}
+
+/* Pinned behind the page under the top bar; takes no space in the flow. */
+.lf-wallpaper {
+  position: sticky;
+  top: var(--lf-topbar);
+  z-index: 0;
+  height: calc(100vh - var(--lf-topbar));
+  height: calc(100svh - var(--lf-topbar));
+  margin: calc(-1 * var(--lf-pad-top)) calc(-1 * var(--lf-pad-x)) 0;
+  margin-bottom: calc(-1 * (100vh - var(--lf-topbar)));
+  margin-bottom: calc(-1 * (100svh - var(--lf-topbar)));
+  overflow: hidden;
+  background: #2B251E;
+  pointer-events: none;
+}
+.lf-wallpaper__photo {
+  position: absolute;
+  inset: 0;
+  background-position: 50% 45%;
+  background-size: cover;
+  transform: scale(1.07);
+}
+.lf-wallpaper__scene { position: absolute; inset: 0; }
+.lf-wallpaper__canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.9s var(--ease-out); }
+.lf-wallpaper--live .lf-wallpaper__canvas { opacity: 1; }
+.lf-wallpaper__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, rgba(22, 19, 15, 0.8) 0%, rgba(22, 19, 15, 0.55) 40%, rgba(22, 19, 15, 0.15) 75%, rgba(22, 19, 15, 0.08) 100%),
+    linear-gradient(to top, rgba(22, 19, 15, 0.5) 0%, transparent 42%);
+}
+
+/* Hero: the text sits straight on the wallpaper. */
 .lf-hero {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  margin-bottom: var(--space-8);
-  padding: clamp(1.5rem, 3.5vw, 2.5rem) clamp(1.25rem, 3.5vw, 2.5rem) clamp(1.25rem, 3vw, 2rem);
-  border-radius: 1.75rem;
-  background: #EDE7DD;
-  box-shadow: 0 1px 0 rgba(var(--ink-rgb), 0.04), 0 22px 44px -30px rgba(var(--ink-rgb), 0.35);
-  animation: lf-fade-up 0.5s var(--ease-out);
+  justify-content: center;
+  max-width: 40rem;
+  min-height: calc(100vh - var(--lf-topbar) - var(--lf-pad-top) - 3rem);
+  min-height: calc(100svh - var(--lf-topbar) - var(--lf-pad-top) - 3rem);
+  padding: clamp(2rem, 6vh, 4rem) 0 clamp(4rem, 10vh, 6rem);
+  animation: lf-fade-up 0.6s var(--ease-out);
 }
-/* Type follows the site: Manrope labels like .eyebrow, Cormorant Garamond
-   display headings like the page headers, Manrope body text. */
 .lf-hero__eyebrow,
 .lf-hero__tagline {
   font-family: var(--font-sans);
@@ -36,17 +83,17 @@
   font-weight: 600;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  color: var(--accent);
+  color: #D9BD86;
 }
 .lf-hero__title {
-  max-width: 18ch;
   margin-top: var(--space-3);
   font-family: var(--font-display);
-  font-size: clamp(2.6rem, 6vw, 4.5rem);
+  font-size: clamp(2.8rem, 6.4vw, 5.25rem);
   font-weight: 500;
-  line-height: 1.02;
+  line-height: 1;
   letter-spacing: 0;
-  color: var(--text-primary);
+  color: #FBF7EF;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.3);
 }
 .lf-hero__text {
   max-width: 28rem;
@@ -54,48 +101,14 @@
   font-family: var(--font-body);
   font-size: var(--text-base);
   line-height: 1.7;
-  color: var(--text-secondary);
+  color: rgba(251, 247, 239, 0.86);
 }
-.lf-hero__media {
-  margin-top: clamp(1.5rem, 3.5vw, 2.5rem);
-  overflow: hidden;
-  border-radius: 1.25rem;
-  background: #DCD3C5;
-}
-.lf-hero__media img {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 34rem;
-  object-fit: cover;
-  object-position: 50% 45%;
-  transition: transform 1.2s var(--ease-out);
-}
-.lf-hero:hover .lf-hero__media img { transform: scale(1.02); }
-.lf-hero__tagline { margin-top: var(--space-5); }
-
-/* Dimmed photo with the "moments" list over it. */
-.lf-hero__media { position: relative; }
-.lf-hero__media::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(to right, rgba(24, 21, 17, 0.78) 0%, rgba(24, 21, 17, 0.55) 38%, rgba(24, 21, 17, 0.18) 75%, rgba(24, 21, 17, 0.1) 100%),
-    linear-gradient(to top, rgba(24, 21, 17, 0.35), transparent 45%);
-  pointer-events: none;
-}
-.lf-hero__media img { min-height: 20rem; }
 .lf-hero__moments {
-  position: absolute;
-  left: clamp(1.25rem, 4vw, 2.75rem);
-  bottom: clamp(1.25rem, 4vw, 2.5rem);
-  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: clamp(0.6rem, 1.4vw, 0.95rem);
-  max-width: min(22rem, 40%);
-  margin: 0;
+  gap: clamp(0.6rem, 1.4vw, 0.9rem);
+  max-width: 26rem;
+  margin: clamp(1.75rem, 4vh, 2.5rem) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -103,13 +116,13 @@
   position: relative;
   padding-left: 1.35rem;
   font-family: var(--font-body);
-  font-size: clamp(0.875rem, 1.5vw, 1.0625rem);
+  font-size: clamp(0.875rem, 1.4vw, 1rem);
   font-weight: 500;
   line-height: 1.45;
   color: #FBF7EF;
   text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
   animation: lf-fade-up 0.5s var(--ease-out) backwards;
-  animation-delay: calc(0.25s + var(--i, 0) * 0.15s);
+  animation-delay: calc(0.35s + var(--i, 0) * 0.15s);
 }
 .lf-hero__moments li::before {
   content: '';
@@ -122,12 +135,35 @@
   background: #C9A45C;
   box-shadow: 0 0 0 3px rgba(201, 164, 92, 0.25);
 }
+.lf-hero__tagline { margin-top: clamp(1.75rem, 4vh, 2.5rem); }
+
+/* Everything below the hero scrolls up over the wallpaper on this sheet. */
+.lf-sheet {
+  position: relative;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--lf-pad-x)) calc(-1 * var(--lf-pad-bottom));
+  padding: var(--space-3) var(--lf-pad-x) var(--lf-pad-bottom);
+  border-radius: 2rem 2rem 0 0;
+  background: rgba(var(--cream-rgb), 0.92);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.5), 0 -28px 50px -30px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(18px) saturate(1.1);
+}
+.lf-sheet::before {
+  content: '';
+  display: block;
+  width: 3rem;
+  height: 4px;
+  margin: 0 auto var(--space-4);
+  border-radius: var(--radius-full);
+  background: rgba(var(--ink-rgb), 0.16);
+}
 @media (max-width: 640px) {
-  .lf-hero__media img { min-height: 24rem; object-position: 62% 45%; }
-  .lf-hero__media::after {
-    background: linear-gradient(to top, rgba(24, 21, 17, 0.82) 0%, rgba(24, 21, 17, 0.55) 50%, rgba(24, 21, 17, 0.2) 100%);
+  .lf-wallpaper__photo { background-position: 62% 45%; }
+  .lf-wallpaper__veil {
+    background: linear-gradient(to top, rgba(22, 19, 15, 0.85) 0%, rgba(22, 19, 15, 0.6) 55%, rgba(22, 19, 15, 0.3) 100%);
   }
-  .lf-hero__moments { right: 1.25rem; max-width: none; }
+  .lf-hero { justify-content: flex-end; }
+  .lf-sheet { border-radius: 1.5rem 1.5rem 0 0; }
 }
 
 /* ===== One continuous page: every section under the hero shares the same
@@ -137,7 +173,7 @@
   border-top: 1px solid var(--border-subtle);
   animation: lf-fade-up 0.4s var(--ease-out);
 }
-.lf-hero + .lf-block { padding-top: clamp(0.5rem, 1.5vw, 1rem); border-top: none; }
+.lf-sheet > .lf-block:first-of-type { padding-top: var(--space-2); border-top: none; }
 .lf-block__head {
   display: flex;
   flex-wrap: wrap;
