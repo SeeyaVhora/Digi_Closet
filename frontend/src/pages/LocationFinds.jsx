@@ -360,6 +360,13 @@ export default function LocationFinds() {
                 )}
               </div>
 
+              {result && center?.approximate && center.unmatched.length > 0 && (
+                <p className="lf-occasion-note lf-place-note" role="status">
+                  <MapPin size={14} aria-hidden="true" />
+                  We couldn’t pin {center.unmatched.map((p) => `“${p}”`).join(", ")} exactly, so the map is centred on the closest
+                  match: {center.label}.
+                </p>
+              )}
               {occasionNote && <p className="lf-occasion-note" role="status"><Lightbulb size={14} aria-hidden="true" /> {occasionNote}</p>}
 
               <div className="filter-bar lf-filters" role="toolbar" aria-label="Filter by category">

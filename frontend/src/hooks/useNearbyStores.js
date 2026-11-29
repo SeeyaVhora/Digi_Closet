@@ -31,9 +31,17 @@ export default function useNearbyStores() {
 
       const origin = data.data.origin;
       lastQuery.current = query;
+      // A typed place may only be partly found: `unmatched` lists the parts
+      // the search couldn't place, so the page can say so.
       setCenter(origin
-        ? { lat: origin.lat, lng: origin.lng, label: origin.label }
-        : { lat: query.lat, lng: query.lng, label: null });
+        ? {
+          lat: origin.lat,
+          lng: origin.lng,
+          label: origin.label,
+          approximate: Boolean(origin.approximate),
+          unmatched: origin.unmatched || [],
+        }
+        : { lat: query.lat, lng: query.lng, label: null, approximate: false, unmatched: [] });
       setResult(data.data);
       return data.data;
     } catch (err) {
