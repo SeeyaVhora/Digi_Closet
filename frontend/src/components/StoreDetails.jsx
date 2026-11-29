@@ -1,13 +1,33 @@
 import { useEffect, useState } from 'react';
 import {
-  MapPin, Clock, Phone, Globe, Mail, Navigation, Star, Info, CreditCard, Accessibility, AtSign, ExternalLink,
+  MapPin, Clock, Phone, Globe, Mail, Navigation, Star, Info, CreditCard, Accessibility, AtSign, ExternalLink, Check, Footprints,
 } from 'lucide-react';
 import api from '../services/api';
 import Modal from './Modal';
 import Badge from './Badge';
 import LoadingSpinner from './LoadingSpinner';
-import { CATEGORY_BY_ID, CATEGORY_BASIS_NOTE } from '../constants/locationFinds';
-import { formatDistance, directionsUrl } from '../utils/location';
+import { CATEGORY_BY_ID, CATEGORY_BASIS_NOTE, WALK_KMH } from '../constants/locationFinds';
+import { formatDistance, directionsUrl, walkMinutes } from '../utils/location';
+import { CategoryArt } from './LocationFindsArt';
+
+function CopyButton({ text }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), 1600);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  if (!navigator.clipboard) return null;
+  return (
+    <button
+      type="button"
+      className={`lf-copy ${copied ? 'lf-copy--done' : ''}`}
+      onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}
+    >
+      {copied ? <><Check size={11} aria-hidden="true" /> Copied</> : 'Copy'}
+    </button>
+  );
+}
 
 const WHEELCHAIR = { yes: 'Wheelchair accessible', limited: 'Partly wheelchair accessible', no: 'Not wheelchair accessible' };
 
@@ -52,6 +72,14 @@ export default function StoreDetails({ store, categoryLabels, source, onClose })
   return (
     <Modal isOpen onClose={onClose} title={info.name} size="md">
       <div className="lf-details">
+        <div className="lf-details__hero" style={{ '--pin': CATEGORY_BY_ID[info.primaryCategory]?.color }}>
+          <span className="lf-details__sticker"><CategoryArt id={info.primaryCategory} size={56} /></span>
+          <div>
+            <p className="lf-details__distance">{formatDistance(info.distanceKm)} away</p>
+            <p className="lf-details__walk"><Footprints size={12} aria-hidden="true" /> About a {walkMinutes(info.distanceKm, WALK_KMH)} min walk, as the crow flies</p>
+          </div>
+        </div>
+
         <div className="lf-details__categories">
           {info.categories.map((id) => (
             <Badge key={id} variant={id === info.primaryCategory ? 'dark' : 'default'}>
@@ -76,8 +104,10 @@ export default function StoreDetails({ store, categoryLabels, source, onClose })
         </div>
 
         <div className="lf-details__rows">
-          <Row icon={MapPin} label={`${formatDistance(info.distanceKm)} away`}>
-            {info.address || 'The street address isn’t listed. Directions use the store’s map position.'}
+          <Row icon={MapPin} label="Address">
+            {info.address
+              ? <>{info.address} <CopyButton text={`${info.name}, ${info.address}`} /></>
+              : 'The street address isn’t listed. Directions use the store’s map position.'}
           </Row>
           {info.rating != null && (
             <Row icon={Star} label="Rating">
