@@ -4,7 +4,8 @@ import { SEARCH_RADIUS_KM } from '../constants/locationFinds';
 
 /**
  * Nearby fashion stores from /api/location-finds/nearby, either around exact
- * coordinates ({ lat, lng }) or a typed place ({ q }). The search point lives
+ * coordinates ({ lat, lng }) or a typed place ({ q }), with an optional
+ * `radius` in km (5 by default, 10 at most). The search point lives
  * only in memory for refreshes; it is never written to storage.
  */
 export default function useNearbyStores() {
@@ -20,12 +21,13 @@ export default function useNearbyStores() {
     setLoading(true);
     setError('');
     try {
+      const radius = query.radius || SEARCH_RADIUS_KM;
       const params = query.q
-        ? { q: query.q, radius: SEARCH_RADIUS_KM }
-        : { lat: query.lat, lng: query.lng, radius: SEARCH_RADIUS_KM };
+        ? { q: query.q, radius }
+        : { lat: query.lat, lng: query.lng, radius };
       if (refresh) params.refresh = 1;
       const { data } = await api.get('/location-finds/nearby', { params });
-      if (id !== requestId.current) return;
+      if (id !== requestId.current) return null;
 
       const origin = data.data.origin;
       lastQuery.current = query;
@@ -33,9 +35,11 @@ export default function useNearbyStores() {
         ? { lat: origin.lat, lng: origin.lng, label: origin.label }
         : { lat: query.lat, lng: query.lng, label: null });
       setResult(data.data);
+      return data.data;
     } catch (err) {
-      if (id !== requestId.current) return;
+      if (id !== requestId.current) return null;
       setError(getErrorMessage(err, 'Could not load nearby stores. Please try again.'));
+      return null;
     } finally {
       if (id === requestId.current) setLoading(false);
     }

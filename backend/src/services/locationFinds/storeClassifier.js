@@ -22,6 +22,7 @@ const CATEGORIES = [
   { id: 'casual', label: 'Casual Wear' },
   { id: 'womens', label: "Women's Fashion" },
   { id: 'mens', label: "Men's Fashion" },
+  { id: 'accessories', label: 'Accessories & Footwear' },
   { id: 'all-fashion', label: 'All-Fashion Store' },
 ];
 // Array order doubles as priority when choosing the headline category.
@@ -37,6 +38,12 @@ const SHOP_TAGS = {
   sari: ['ethnic', 'womens'],
   saree: ['ethnic', 'womens'],
   department_store: ['all-fashion'],
+  shoes: ['accessories'],
+  jewelry: ['accessories'],
+  bag: ['accessories'],
+  fashion_accessories: ['accessories'],
+  accessories: ['accessories'],
+  watches: ['accessories'],
 };
 
 // OSM `clothes=*` values (semicolon-separated on the element).
@@ -59,11 +66,13 @@ const CLOTHES_TAGS = {
   evening: ['festive'],
 };
 
-// Place types other providers use (e.g. Google Places), for when one is added.
+// Google Places types (googlePlacesProvider.js).
 const PLACE_TYPES = {
   womens_clothing_store: ['womens'],
   mens_clothing_store: ['mens'],
   department_store: ['all-fashion'],
+  shoe_store: ['accessories'],
+  jewelry_store: ['accessories'],
 };
 
 // --- 2 & 3. Name, brand and description ---------------------------------
@@ -87,6 +96,7 @@ const TEXT_RULES = [
   { categories: ['casual'], phrases: ['casual', 'casuals', 'casual wear', 'denim', 'denims', 'jeans', 'tees', 'tshirt', 'tshirts', 't shirt', 't shirts', 'basics', 'levis', 'wrangler', 'pepe jeans', 'being human', 'uniqlo', 'zara', 'h and m'] },
   { categories: ['womens'], phrases: ['women', 'womens', 'womenswear', 'woman', 'ladies', 'lady', 'girls', 'mahila', 'vero moda', 'faballey'] },
   { categories: ['mens'], phrases: ['men', 'mens', 'menswear', 'gents', 'gentlemen', 'gentleman'] },
+  { categories: ['accessories'], phrases: ['accessories', 'accessory', 'jewellery', 'jewelry', 'jewellers', 'jewelers', 'imitation jewellery', 'artificial jewellery', 'bangles', 'bangle', 'chudi', 'earrings', 'footwear', 'footwears', 'shoes', 'shoe', 'chappal', 'chappals', 'jutti', 'juttis', 'mojari', 'mojaris', 'kolhapuri', 'sandals', 'bags', 'handbags', 'handbag', 'watches', 'watch', 'sunglasses', 'bata', 'metro shoes', 'mochi', 'baggit', 'caprese', 'titan'] },
   // Multi-brand and department-store chains.
   { categories: ['all-fashion'], phrases: ['westside', 'pantaloons', 'lifestyle', 'shoppers stop', 'reliance trends', 'zudio', 'max fashion', 'central', 'v mart', 'vishal mega mart', 'style union', 'brand factory', 'citykart', 'city kart', 'department store'] },
 ];
