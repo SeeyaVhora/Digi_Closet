@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapContainer, TileLayer, Circle, Marker, Popup, ZoomControl, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Circle, Marker, Popup, Polyline, ZoomControl, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { maplibreGL } from '@maplibre/maplibre-gl-leaflet';
 import { MapPin, Crosshair, Search, Globe, Navigation } from 'lucide-react';
@@ -7,7 +7,7 @@ import 'leaflet/dist/leaflet.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { loadMapStyle, MAP_ATTRIBUTION } from '../utils/locationFindsMapStyle';
 import { CATEGORY_BY_ID, SPOT_TYPES } from '../constants/locationFinds';
-import { formatDistance, directionsUrl } from '../utils/location';
+import { formatDistance } from '../utils/location';
 import { CategoryArt } from './LocationFindsArt';
 import { artMarkup } from '../utils/locationFindsArt';
 
@@ -137,6 +137,24 @@ function FocusSelected({ store, markerRefs }) {
   return null;
 }
 
+// Frames the whole route when directions are opened, leaving room for the
+// directions panel on the left.
+function FitRoute({ path }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!path?.length) return;
+    map.closePopup();
+    const wide = map.getSize().x > 760;
+    map.flyToBounds(L.latLngBounds(path), {
+      paddingTopLeft: [wide ? 360 : 24, 24],
+      paddingBottomRight: [24, 24],
+      maxZoom: 17,
+      duration: 0.9,
+    });
+  }, [map, path]);
+  return null;
+}
+
 // Frames a picked fashion street / market with its shops and opens its popup.
 function FocusSpot({ spot, stores, spotRefs }) {
   const map = useMap();
@@ -192,7 +210,8 @@ function MapOverlay({ center, radiusKm, count, busy }) {
  */
 export default function NearbyStoresMap({
   center = null, radiusKm, stores = [], spots = [], selectedId = null, selectedSpot = null, busy = false,
-  onSelect = () => {}, onSelectSpot = () => {}, onOpenDetails = () => {}, categoryLabels = {},
+  onSelect = () => {}, onSelectSpot = () => {}, onOpenDetails = () => {}, onDirections = () => {}, categoryLabels = {},
+  route = null,
 }) {
   const markerRefs = useRef(new Map());
   const spotRefs = useRef(new Map());
@@ -223,7 +242,8 @@ export default function NearbyStoresMap({
         : <VectorBasemap onFail={fallBack} />}
       <ZoomControl position="bottomright" />
       {center && <FitRadius center={center} radiusKm={radiusKm} />}
-      <FocusSelected store={selected} markerRefs={markerRefs} />
+      {/* While directions are open the route framing wins over store focus. */}
+      <FocusSelected store={route ? null : selected} markerRefs={markerRefs} />
       <FocusSpot spot={selectedSpot} stores={stores} spotRefs={spotRefs} />
       <MapOverlay center={center} radiusKm={radiusKm} count={stores.length} busy={busy} />
 
@@ -264,9 +284,14 @@ export default function NearbyStoresMap({
                   <Globe size={11} aria-hidden="true" /> Website
                 </a>
               )}
-              <button type="button" className="lf-popup__action" onClick={() => onOpenDetails(store)}>
-                View details →
-              </button>
+              <div className="lf-popup__actions">
+                <button type="button" className="lf-popup__action" onClick={() => onDirections(store)}>
+                  <Navigation size={11} aria-hidden="true" /> Directions
+                </button>
+                <button type="button" className="lf-popup__action" onClick={() => onOpenDetails(store)}>
+                  Details →
+                </button>
+              </div>
             </div>
           </Popup>
         </Marker>
@@ -292,13 +317,28 @@ export default function NearbyStoresMap({
               <span className="lf-popup__distance">
                 {spot.storeCount ? `${spot.storeCount} fashion shops · ` : ''}{formatDistance(spot.distanceKm)} away
               </span>
-              <a className="lf-popup__link" href={directionsUrl({ location: spot.location })} target="_blank" rel="noopener noreferrer">
+              <button type="button" className="lf-popup__action" onClick={() => onDirections(spot)}>
                 <Navigation size={11} aria-hidden="true" /> Directions
-              </a>
+              </button>
             </div>
           </Popup>
         </Marker>
       ))}
+
+      {route && (
+        <>
+          <FitRoute path={route.path} />
+          {/* A soft halo under the line so it reads on any part of the map. */}
+          <Polyline positions={route.path} pathOptions={{ color: '#FFFDF8', weight: 9, opacity: 0.9, lineCap: 'round', lineJoin: 'round' }} />
+          <Polyline
+            positions={route.path}
+            pathOptions={{
+              color: '#A0705E', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round',
+              dashArray: route.mode === 'walk' ? '1 9' : null,
+            }}
+          />
+        </>
+      )}
     </MapContainer>
   );
 }
