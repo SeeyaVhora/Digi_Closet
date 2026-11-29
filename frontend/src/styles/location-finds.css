@@ -1323,3 +1323,7 @@
   .lf-grid { grid-template-columns: 1fr; }
   .lf-map-overlay { left: var(--space-3); }
 }
+
+/* Typed place only partly found: says what the map is centred on. */
+.lf-place-note { background: color-mix(in srgb, #A0705E 12%, var(--color-surface)); color: #7A4A3A; }
+.lf-place-note svg { flex-shrink: 0; }

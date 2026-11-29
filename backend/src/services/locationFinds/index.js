@@ -16,6 +16,7 @@ const { haversineKm, coarsen, COARSEN_MARGIN_KM } = require('./geo');
 const { classifyStore, CATEGORIES } = require('./storeClassifier');
 const { createOsmProvider } = require('./osmProvider');
 const { createGooglePlacesProvider, withOsmFallback } = require('./googlePlacesProvider');
+const { createGeocoder } = require('./geocoder');
 const env = require('../../config/env');
 
 const DEFAULT_RADIUS_KM = 5;
@@ -215,7 +216,10 @@ function createDefaultProvider() {
   return env.GOOGLE_PLACES_API_KEY ? withOsmFallback(createGooglePlacesProvider(), osm) : osm;
 }
 
-function createLocationFindsService({ provider = createDefaultProvider() } = {}) {
+function createLocationFindsService({ provider = createDefaultProvider(), geocoder } = {}) {
+  // Typed places: Google (with a key), then OpenStreetMap search, then a
+  // piece-by-piece fuzzy search (see geocoder.js).
+  const places = geocoder || createGeocoder({ nominatim: (q) => provider.geocode(q) });
   const nearbyCache = new TtlCache(NEARBY_TTL_MS, 200);
   const detailsCache = new TtlCache(DETAILS_TTL_MS, 500);
   const geocodeCache = new TtlCache(GEOCODE_TTL_MS, 500);
@@ -288,7 +292,7 @@ function createLocationFindsService({ provider = createDefaultProvider() } = {})
       const key = query.trim().toLowerCase();
       let place = geocodeCache.get(key);
       if (place === undefined) {
-        place = await provider.geocode(query.trim());
+        place = await places.geocode(query.trim());
         geocodeCache.set(key, place);
       }
       return place;

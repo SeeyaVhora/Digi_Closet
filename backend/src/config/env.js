@@ -74,6 +74,8 @@ const env = {
   OSM_USER_AGENT: process.env.OSM_USER_AGENT || 'DigiCloset/1.0 (location-finds)',
   // In-app walking / driving directions (OSRM; free, no key).
   ROUTING_API_URL: (process.env.ROUTING_API_URL || 'https://routing.openstreetmap.de').replace(/\/+$/, ''),
+  // Fuzzy place search for typed places (Photon by komoot; free, no key).
+  PHOTON_API_URL: (process.env.PHOTON_API_URL || 'https://photon.komoot.io').replace(/\/+$/, ''),
   // Optional: with a Google Places API (New) key, nearby stores come from
   // Google Maps instead, with store photos, ratings and open-now status.
   GOOGLE_PLACES_API_KEY: process.env.GOOGLE_PLACES_API_KEY || '',
