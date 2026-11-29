@@ -72,6 +72,8 @@ const env = {
     .split(',').map((url) => url.trim()).filter(Boolean),
   NOMINATIM_API_URL: (process.env.NOMINATIM_API_URL || 'https://nominatim.openstreetmap.org').replace(/\/+$/, ''),
   OSM_USER_AGENT: process.env.OSM_USER_AGENT || 'DigiCloset/1.0 (location-finds)',
+  // In-app walking / driving directions (OSRM; free, no key).
+  ROUTING_API_URL: (process.env.ROUTING_API_URL || 'https://routing.openstreetmap.de').replace(/\/+$/, ''),
   // Optional: with a Google Places API (New) key, nearby stores come from
   // Google Maps instead, with store photos, ratings and open-now status.
   GOOGLE_PLACES_API_KEY: process.env.GOOGLE_PLACES_API_KEY || '',

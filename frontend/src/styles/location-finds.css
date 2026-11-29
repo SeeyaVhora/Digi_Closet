@@ -16,6 +16,214 @@
 .lf-art { display: inline-flex; flex-shrink: 0; line-height: 0; }
 .lf-art svg { display: block; overflow: visible; }
 
+/* ===== Hero: top of the Location Finds page ===== */
+.lf-hero {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--space-8);
+  padding: clamp(1.5rem, 3.5vw, 2.5rem) clamp(1.25rem, 3.5vw, 2.5rem) clamp(1.25rem, 3vw, 2rem);
+  border-radius: 1.75rem;
+  background: #EDE7DD;
+  box-shadow: 0 1px 0 rgba(var(--ink-rgb), 0.04), 0 22px 44px -30px rgba(var(--ink-rgb), 0.35);
+  animation: lf-fade-up 0.5s var(--ease-out);
+}
+/* Type follows the site: Manrope labels like .eyebrow, Cormorant Garamond
+   display headings like the page headers, Manrope body text. */
+.lf-hero__eyebrow,
+.lf-hero__tagline {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.lf-hero__title {
+  max-width: 18ch;
+  margin-top: var(--space-3);
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 6vw, 4.5rem);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: 0;
+  color: var(--text-primary);
+}
+.lf-hero__text {
+  max-width: 28rem;
+  margin-top: var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+.lf-hero__media {
+  margin-top: clamp(1.5rem, 3.5vw, 2.5rem);
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: #DCD3C5;
+}
+.lf-hero__media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 34rem;
+  object-fit: cover;
+  object-position: 50% 45%;
+  transition: transform 1.2s var(--ease-out);
+}
+.lf-hero:hover .lf-hero__media img { transform: scale(1.02); }
+.lf-hero__tagline { margin-top: var(--space-5); }
+
+/* Dimmed photo with the "moments" list over it. */
+.lf-hero__media { position: relative; }
+.lf-hero__media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, rgba(24, 21, 17, 0.78) 0%, rgba(24, 21, 17, 0.55) 38%, rgba(24, 21, 17, 0.18) 75%, rgba(24, 21, 17, 0.1) 100%),
+    linear-gradient(to top, rgba(24, 21, 17, 0.35), transparent 45%);
+  pointer-events: none;
+}
+.lf-hero__media img { min-height: 20rem; }
+.lf-hero__moments {
+  position: absolute;
+  left: clamp(1.25rem, 4vw, 2.75rem);
+  bottom: clamp(1.25rem, 4vw, 2.5rem);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.6rem, 1.4vw, 0.95rem);
+  max-width: min(22rem, 40%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lf-hero__moments li {
+  position: relative;
+  padding-left: 1.35rem;
+  font-family: var(--font-body);
+  font-size: clamp(0.875rem, 1.5vw, 1.0625rem);
+  font-weight: 500;
+  line-height: 1.45;
+  color: #FBF7EF;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+  animation: lf-fade-up 0.5s var(--ease-out) backwards;
+  animation-delay: calc(0.25s + var(--i, 0) * 0.15s);
+}
+.lf-hero__moments li::before {
+  content: '';
+  position: absolute;
+  top: 0.55em;
+  left: 0;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: var(--radius-full);
+  background: #C9A45C;
+  box-shadow: 0 0 0 3px rgba(201, 164, 92, 0.25);
+}
+@media (max-width: 640px) {
+  .lf-hero__media img { min-height: 24rem; object-position: 62% 45%; }
+  .lf-hero__media::after {
+    background: linear-gradient(to top, rgba(24, 21, 17, 0.82) 0%, rgba(24, 21, 17, 0.55) 50%, rgba(24, 21, 17, 0.2) 100%);
+  }
+  .lf-hero__moments { right: 1.25rem; max-width: none; }
+}
+
+/* ===== One continuous page: every section under the hero shares the same
+   rhythm (spacing, hairline divider, eyebrow + serif heading). ===== */
+.lf-block {
+  padding-block: clamp(1.75rem, 3.2vw, 2.5rem);
+  border-top: 1px solid var(--border-subtle);
+  animation: lf-fade-up 0.4s var(--ease-out);
+}
+.lf-hero + .lf-block { padding-top: clamp(0.5rem, 1.5vw, 1rem); border-top: none; }
+.lf-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+.lf-block__title {
+  margin-top: 0.2rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3.2vw, 2.4rem);
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+.lf-block__text { max-width: 40rem; margin-top: var(--space-2); font-size: var(--text-sm); line-height: 1.7; color: var(--text-secondary); }
+.lf-block__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.lf-filterbar .lf-filters { margin-bottom: 0; }
+.lf-stores .lf-block__head .lf-sorts { margin-bottom: 0; }
+.lf-spots.lf-block .lf-spots__head { margin-bottom: var(--space-4); }
+.lf-map-wrap--full.lf-block { padding-top: clamp(1.25rem, 2.5vw, 1.75rem); }
+
+/* Search: left-aligned like the rest of the page, no separate card. */
+.lf-search__head { display: flex; align-items: center; gap: clamp(1.25rem, 3vw, 2.25rem); margin-bottom: var(--space-6); }
+.lf-search .lf-radar { margin-bottom: 0; }
+.lf-search .lf-occasions { margin-bottom: var(--space-6); }
+.lf-search .lf-occasions__label { text-align: left; }
+.lf-search__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.lf-search__actions .lf-intro__cta { margin-top: 0; }
+.lf-search__actions .lf-place { flex: 1; width: auto; min-width: min(100%, 20rem); }
+.lf-search__or { font-size: 0.6875rem; font-weight: 600; letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--text-muted); }
+.lf-search .lf-intro__privacy { max-width: none; margin-top: var(--space-4); }
+.lf-search .lf-intro__alert { margin-top: var(--space-4); }
+@media (max-width: 640px) {
+  .lf-search__head { flex-direction: column; align-items: flex-start; }
+  .lf-search__actions .lf-intro__cta { width: 100%; }
+  .lf-search__or { width: 100%; text-align: center; }
+}
+
+/* Search heading: the radar animation centred above the title. */
+.lf-search .lf-search__head {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  text-align: center;
+}
+.lf-search__intro .lf-block__text { margin-inline: auto; }
+.lf-search .lf-radar--lg {
+  width: 9.5rem;
+  height: 9.5rem;
+  margin: 2.6rem 0 2.4rem;
+  box-shadow:
+    inset 0 0 0 1px var(--border-subtle),
+    0 0 0 10px rgba(var(--ink-rgb), 0.025),
+    0 0 0 22px rgba(var(--ink-rgb), 0.018),
+    0 18px 40px -18px rgba(var(--ink-rgb), 0.35);
+}
+/* A slow dashed halo turning around the radar. */
+.lf-search .lf-radar--lg::before {
+  content: '';
+  position: absolute;
+  inset: -0.55rem;
+  border: 1.5px dashed rgba(160, 112, 94, 0.45);
+  border-radius: var(--radius-full);
+  animation: lf-orbit 30s linear infinite;
+  pointer-events: none;
+}
+.lf-search .lf-radar--lg .lf-radar__orbit { inset: -1.4rem; }
+.lf-search .lf-radar--lg .lf-radar__item {
+  transform: rotate(calc(var(--n) * 360deg / var(--count))) translateY(-6.15rem);
+}
+.lf-search .lf-radar--lg .lf-radar__item span { box-shadow: 0 6px 14px -6px rgba(var(--ink-rgb), 0.35); }
+
+/* "Stores near you": results summary and category chips in a soft panel. */
+.lf-search .lf-filterbar {
+  margin-bottom: var(--space-6);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  box-shadow: 0 0 0 1px var(--border-subtle);
+}
+.lf-search .lf-filterbar .lf-block__head { margin-bottom: var(--space-4); }
+.lf-search .lf-filterbar .lf-block__title { font-size: clamp(1.5rem, 2.6vw, 2rem); }
+
 /* ===== Keyframes ===== */
 @keyframes lf-pulse-ring {
   0% { transform: scale(0.35); opacity: 0.7; }
@@ -745,6 +953,123 @@
 .lf-card__address--none { font-style: italic; color: var(--text-muted); }
 .lf-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; padding-top: var(--space-1); }
 .lf-card:hover .lf-walk__walker { animation: lf-walk 0.35s ease-in-out infinite; }
+
+/* In-app directions panel, floating over the left of the map. */
+.lf-map-wrap--full { position: relative; }
+.lf-popup__actions { display: flex; gap: var(--space-3); }
+.lf-popup__action { display: inline-flex; align-items: center; gap: 0.25rem; }
+.lf-route {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(21rem, calc(100% - 2 * var(--space-3)));
+  padding: var(--space-4);
+  border-radius: 1.25rem;
+  background: rgba(255, 253, 248, 0.97);
+  box-shadow: 0 0 0 1px rgba(var(--ink-rgb), 0.06), 0 18px 40px -16px rgba(var(--ink-rgb), 0.45);
+  backdrop-filter: blur(6px);
+  animation: lf-route-in 0.35s var(--ease-out);
+}
+@keyframes lf-route-in { from { opacity: 0; transform: translateX(-12px); } }
+.lf-route__head { display: flex; align-items: center; gap: var(--space-3); }
+.lf-route__icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-full);
+  background: #A0705E;
+  color: #FFFDF8;
+}
+.lf-route__titles { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.lf-route__eyebrow { font-size: 0.625rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.lf-route__name { overflow: hidden; font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.lf-route__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-secondary);
+}
+.lf-route__close:hover { background: var(--bg-surface-hover); }
+.lf-route__modes { display: flex; gap: 0.25rem; padding: 0.2rem; border-radius: var(--radius-full); background: #EFE8DA; }
+.lf-route__mode {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.75rem;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+.lf-route__mode--on { background: var(--text-primary); color: var(--text-inverse); animation: lf-press 0.25s ease; }
+.lf-route__status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--text-muted); }
+.lf-route__status--error { color: var(--color-danger); }
+.lf-route__summary { display: flex; align-items: baseline; gap: var(--space-3); animation: lf-fade-up 0.3s var(--ease-out); }
+.lf-route__time { font-family: var(--font-display); font-size: var(--text-3xl); font-weight: 500; line-height: 1; }
+.lf-route__dist { font-size: var(--text-sm); color: var(--text-secondary); }
+.lf-route__note { margin-top: calc(-1 * var(--space-2)); font-size: 0.6875rem; color: var(--text-muted); }
+.lf-route__steps {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.25rem 0 0;
+  overflow-y: auto;
+  list-style: none;
+  counter-reset: lf-step;
+  scrollbar-width: thin;
+}
+.lf-route__step {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0.5rem 0 0.5rem 1.9rem;
+  border-bottom: 1px dashed rgba(var(--ink-rgb), 0.1);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  counter-increment: lf-step;
+  animation: lf-fade-up 0.3s var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+.lf-route__step::before {
+  content: counter(lf-step);
+  position: absolute;
+  top: 0.45rem;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, #A0705E 16%, #FFFDF8);
+  font-size: 0.625rem;
+  font-weight: 600;
+  color: #8E4A3D;
+}
+.lf-route__step-dist { flex-shrink: 0; color: var(--text-muted); }
+.lf-route__google { justify-content: center; gap: 0.35rem; }
+@media (max-width: 760px) {
+  .lf-route { position: static; width: 100%; max-height: 24rem; margin-top: var(--space-3); }
+}
 
 /* ===== Store card ===== */
 .lf-store {

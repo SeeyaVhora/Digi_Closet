@@ -1,19 +1,19 @@
 import { Navigation } from 'lucide-react';
 import { FashionArt } from './LocationFindsArt';
 import { SPOT_TYPES, CATEGORY_BY_ID } from '../constants/locationFinds';
-import { formatDistance, directionsUrl } from '../utils/location';
+import { formatDistance } from '../utils/location';
 
 /**
  * "Fashion streets & markets" strip for Location Finds: markets, malls and
  * streets or clusters with several fashion shops. Picking one highlights it
  * (and its shops) on the map.
  */
-export default function FashionSpots({ spots, selectedId, onSelect }) {
+export default function FashionSpots({ spots, selectedId, onSelect, onDirections }) {
   return (
-    <section className="lf-spots section" aria-label="Fashion streets and markets">
+    <section className="lf-spots lf-block" aria-label="Fashion streets and markets">
       <div className="lf-spots__head">
         <span className="eyebrow">Browse a whole street</span>
-        <h2 className="lf-spots__title">Fashion streets &amp; markets</h2>
+        <h2 className="lf-block__title">Fashion streets &amp; markets</h2>
         <p className="lf-spots__text">Local bazaars, malls and streets where clothes and accessory shops sit side by side.</p>
       </div>
 
@@ -53,15 +53,14 @@ export default function FashionSpots({ spots, selectedId, onSelect }) {
                   </span>
                 )}
               </button>
-              <a
+              <button
+                type="button"
                 className="lf-spot__go"
-                href={directionsUrl({ location: spot.location })}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Directions to ${spot.name}`}
+                onClick={() => onDirections(spot)}
+                aria-label={`Directions to ${spot.name} on the map`}
               >
                 <Navigation size={13} />
-              </a>
+              </button>
             </article>
           );
         })}

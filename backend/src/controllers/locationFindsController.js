@@ -1,7 +1,11 @@
 const {
   locationFinds, DEFAULT_RADIUS_KM, MIN_RADIUS_KM, MAX_RADIUS_KM,
 } = require('../services/locationFinds');
-const { isLatitude, isLongitude } = require('../services/locationFinds/geo');
+const { isLatitude, isLongitude, haversineKm } = require('../services/locationFinds/geo');
+const { router: directions } = require('../services/locationFinds/routing');
+
+// Directions are for nearby stores; longer trips belong in a maps app.
+const MAX_ROUTE_KM = 25;
 
 const badRequest = (res, message) => res.status(400).json({ success: false, message });
 
@@ -77,4 +81,29 @@ const getStoreDetails = async (req, res, next) => {
   }
 };
 
-module.exports = { getNearbyStores, getStoreDetails };
+/**
+ * GET /api/location-finds/route?fromLat=..&fromLng=..&toLat=..&toLng=..&mode=walk|drive
+ *
+ * A route from the search point to a store for the in-app map. The start is
+ * rounded to ~110 m before it is sent to the routing service; nothing is stored.
+ */
+const getRoute = async (req, res, next) => {
+  try {
+    const from = { lat: Number(req.query.fromLat), lng: Number(req.query.fromLng) };
+    const to = { lat: Number(req.query.toLat), lng: Number(req.query.toLng) };
+    const mode = req.query.mode === 'drive' ? 'drive' : 'walk';
+    if (![from, to].every((p) => isLatitude(p.lat) && isLongitude(p.lng))) {
+      return badRequest(res, 'A valid start and destination are required.');
+    }
+    if (haversineKm(from, to) > MAX_ROUTE_KM) {
+      return badRequest(res, `Directions are available for stores within ${MAX_ROUTE_KM} km.`);
+    }
+    const route = await directions.route({ from, to, mode });
+    noStore(res);
+    res.json({ success: true, data: { route } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { getNearbyStores, getStoreDetails, getRoute };

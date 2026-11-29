@@ -15,3 +15,24 @@ export function directionsUrl(store) {
   const { lat, lng } = store.location;
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 }
+
+// "Open in Google Maps" from the in-app directions: the route from the search
+// point to the store is already loaded, in the chosen travel mode.
+export function googleMapsDirectionsUrl({ origin, target, mode = 'walk' }) {
+  const params = new URLSearchParams({
+    api: '1',
+    destination: `${target.location.lat},${target.location.lng}`,
+    travelmode: mode === 'drive' ? 'driving' : 'walking',
+  });
+  if (origin) params.set('origin', `${origin.lat},${origin.lng}`);
+  // Google-sourced stores open on their own listing (photos, reviews).
+  if (target.id?.startsWith('gplace-')) params.set('destination_place_id', target.id.slice(7));
+  return `https://www.google.com/maps/dir/?${params}`;
+}
+
+export function formatDuration(seconds) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours} h ${minutes % 60} min`;
+}
