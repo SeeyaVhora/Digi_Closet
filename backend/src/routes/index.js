@@ -49,7 +49,7 @@ router.get('/health', (req, res) => {
       ...imageGeneration.getCapabilities(),
     },
     productSearch: env.PRODUCT_SEARCH_CONFIGURED ? env.PRODUCT_SEARCH_PROVIDER : 'not configured',
-    locationFinds: 'openstreetmap',
+    locationFinds: env.GOOGLE_PLACES_API_KEY ? 'google+openstreetmap' : 'openstreetmap',
   });
 });
 

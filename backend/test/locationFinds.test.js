@@ -4,7 +4,8 @@ require('./helpers');
 
 const { haversineKm, coarsen } = require('../src/services/locationFinds/geo');
 const { classifyStore } = require('../src/services/locationFinds/storeClassifier');
-const { createOsmProvider, normaliseElement } = require('../src/services/locationFinds/osmProvider');
+const { createOsmProvider, normaliseElement, parseImage } = require('../src/services/locationFinds/osmProvider');
+const { normalisePlace, createGooglePlacesProvider, withOsmFallback } = require('../src/services/locationFinds/googlePlacesProvider');
 const { createLocationFindsService, MAX_RESULTS } = require('../src/services/locationFinds');
 
 const JAIPUR = { lat: 26.9124, lng: 75.7873 };
@@ -129,7 +130,7 @@ test('OSM provider sends an Overpass query around the point and maps errors', as
   await assert.rejects(busy.searchNearby({ lat: 1, lng: 1, radiusKm: 5 }), { statusCode: 503 });
 });
 
-test('OSM provider fails over to the next Overpass instance only when busy', async () => {
+test('OSM provider queries every Overpass instance at once and uses the first good answer', async () => {
   const urls = [];
   const provider = createOsmProvider({
     fetchImpl: async (url) => {
@@ -140,14 +141,102 @@ test('OSM provider fails over to the next Overpass instance only when busy', asy
     },
   });
   assert.deepEqual(await provider.searchNearby({ lat: 1, lng: 1, radiusKm: 5 }), []);
-  assert.equal(urls.length, 2);
+  assert.equal(urls.length, 2, 'both instances are asked in parallel');
 
-  const rejected = [];
-  const badRequest = createOsmProvider({
-    fetchImpl: async (url) => { rejected.push(url); return { ok: false, status: 400, json: async () => ({}) }; },
+  // When every instance fails, the "busy" message wins over a timeout.
+  const allDown = createOsmProvider({
+    fetchImpl: async (url) => {
+      if (url.includes('overpass-a')) throw new Error('timeout');
+      return { ok: false, status: 503, json: async () => ({}) };
+    },
   });
-  await assert.rejects(badRequest.searchNearby({ lat: 1, lng: 1, radiusKm: 5 }));
-  assert.equal(rejected.length, 1, 'a non-transient error is not retried elsewhere');
+  await assert.rejects(allDown.searchNearby({ lat: 1, lng: 1, radiusKm: 5 }), /busy/);
+
+  const badRequest = createOsmProvider({
+    fetchImpl: async () => ({ ok: false, status: 400, json: async () => ({}) }),
+  });
+  await assert.rejects(badRequest.searchNearby({ lat: 1, lng: 1, radiusKm: 5 }), /unavailable/);
+});
+
+test('OSM search includes accessories, markets and malls', async () => {
+  let body = '';
+  const provider = createOsmProvider({
+    fetchImpl: async (url, init) => {
+      body = decodeURIComponent(init.body);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          elements: [
+            { type: 'node', id: 1, lat: 1, lon: 1, tags: { name: 'Johari Bazaar', amenity: 'marketplace' } },
+            { type: 'node', id: 2, lat: 1, lon: 1, tags: { name: 'Shoe Corner', shop: 'shoes', 'addr:street': 'MI Road', image: 'https://example.com/shop.jpg' } },
+          ],
+        }),
+      };
+    },
+  });
+  const [market, shoes] = await provider.searchNearby({ lat: 1, lng: 1, radiusKm: 5 });
+  assert.match(body, /shoes\|jewelry/);
+  assert.match(body, /"amenity"="marketplace"/);
+  assert.match(body, /"shop"="mall"/);
+  assert.equal(market.kind, 'market');
+  assert.equal(shoes.kind, null);
+  assert.equal(shoes.street, 'MI Road');
+  assert.equal(shoes.imageUrl, 'https://example.com/shop.jpg');
+  assert.deepEqual(classifyStore(shoes).categories, ['accessories']);
+});
+
+test('parseImage accepts direct images and Commons files only', () => {
+  assert.equal(parseImage({ image: 'https://example.com/a.JPG' }), 'https://example.com/a.JPG');
+  assert.equal(parseImage({ image: 'https://example.com/page' }), null);
+  assert.match(parseImage({ wikimedia_commons: 'File:Shop front.jpg' }), /Special:FilePath\/Shop%20front\.jpg/);
+  assert.equal(parseImage({ wikimedia_commons: 'Category:Shops' }), null);
+});
+
+test('Google place is normalised with kind, street and source', () => {
+  const store = normalisePlace({
+    id: 'ChIJabcdefghij',
+    displayName: { text: 'Fab Store' },
+    location: { latitude: 26.9, longitude: 75.8 },
+    primaryType: 'clothing_store',
+    types: ['clothing_store', 'store'],
+    addressComponents: [{ longText: 'MI Road', types: ['route'] }, { longText: 'C Scheme', types: ['sublocality_level_1'] }],
+    rating: 4.4,
+    userRatingCount: 120,
+    currentOpeningHours: { openNow: true },
+    websiteUri: 'https://fab.example.com',
+    photos: [{ name: 'places/ChIJabcdefghij/photos/p1', authorAttributions: [{ displayName: 'Asha' }] }],
+  });
+  assert.equal(store.id, 'gplace-ChIJabcdefghij');
+  assert.equal(store.kind, null);
+  assert.equal(store.street, 'MI Road');
+  assert.equal(store.area, 'C Scheme');
+  assert.equal(store.openNow, true);
+  assert.equal(store.imageCredit, 'Asha');
+  assert.equal(store.source.label, 'Google Maps');
+  assert.equal(normalisePlace({ id: 'x', displayName: { text: 'Mall' }, location: { latitude: 1, longitude: 1 }, primaryType: 'shopping_mall' }).kind, 'mall');
+});
+
+test('Google provider resolves photos server-side and falls back to OSM on failure', async () => {
+  const google = createGooglePlacesProvider({
+    apiKey: 'k',
+    fetchImpl: async (url) => {
+      if (url.includes('/media?')) return { ok: true, json: async () => ({ photoUri: 'https://lh3.googleusercontent.com/p1' }) };
+      return {
+        ok: true,
+        json: async () => ({
+          places: [{ id: 'ChIJabcdefghij', displayName: { text: 'Fab Store' }, location: { latitude: 1, longitude: 1 }, photos: [{ name: 'places/ChIJabcdefghij/photos/p1' }] }],
+        }),
+      };
+    },
+  });
+  const [store] = await google.searchNearby({ lat: 1, lng: 1, radiusKm: 5 });
+  assert.equal(store.imageUrl, 'https://lh3.googleusercontent.com/p1');
+  assert.equal(store.photoName, undefined, 'the photo resource name is not sent to the browser');
+
+  const broken = createGooglePlacesProvider({ apiKey: 'k', fetchImpl: async () => ({ ok: false, status: 403, json: async () => ({}) }) });
+  const osm = { attribution: {}, searchNearby: async () => ['osm-result'], isValidStoreId: () => false, geocode: async () => null };
+  assert.deepEqual(await withOsmFallback(broken, osm).searchNearby({ lat: 1, lng: 1, radiusKm: 5 }), ['osm-result']);
 });
 
 test('geocode prefers the Indian match', async () => {
@@ -218,4 +307,27 @@ test('service caps dense areas, keeping the most relevant stores', async () => {
   assert.equal(result.count, MAX_RESULTS);
   assert.equal(result.totalFound, MAX_RESULTS + 11);
   assert.ok(result.stores.some((s) => s.id === 'saree'));
+});
+
+test('service finds fashion streets, clusters and markets, and keeps markets out of the store list', async () => {
+  const onMiRoad = [0.5, 0.55, 0.6].map((km, i) => rawStore(`mi${i}`, north(JAIPUR, km), { street: 'MI Road', area: 'C Scheme' }));
+  // Five shops close together with no street tag: a cluster, named by area.
+  const cluster = [0, 1, 2, 3, 4].map((i) => rawStore(`c${i}`, { lat: 26.9301 + i * 0.0001, lng: 75.8101 }, { area: 'Bapu Bazaar' }));
+  const market = rawStore('johari', north(JAIPUR, 1), { name: 'Johari Bazaar', kind: 'market' });
+  const lone = rawStore('lone', north(JAIPUR, 3), { street: 'Quiet Lane' });
+
+  const service = createLocationFindsService({ provider: stubProvider([...onMiRoad, ...cluster, market, lone]) });
+  const result = await service.findNearby({ ...JAIPUR, radiusKm: 5 });
+
+  assert.ok(!result.stores.some((s) => s.id === 'johari'), 'markets are spots, not stores');
+  const [first, second, third] = result.spots;
+  assert.equal(first.type, 'cluster');
+  assert.equal(first.name, 'Bapu Bazaar');
+  assert.equal(first.storeCount, 5);
+  assert.equal(second.type, 'street');
+  assert.equal(second.name, 'MI Road');
+  assert.deepEqual(second.storeIds.sort(), ['mi0', 'mi1', 'mi2']);
+  assert.equal(third.type, 'market');
+  assert.equal(third.name, 'Johari Bazaar');
+  assert.ok(!result.spots.some((s) => s.name === 'Quiet Lane'), 'one shop does not make a fashion street');
 });
