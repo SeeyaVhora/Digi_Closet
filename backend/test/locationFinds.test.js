@@ -8,6 +8,7 @@ const { createOsmProvider, normaliseElement, parseImage } = require('../src/serv
 const { normalisePlace, createGooglePlacesProvider, withOsmFallback } = require('../src/services/locationFinds/googlePlacesProvider');
 const { createLocationFindsService, MAX_RESULTS } = require('../src/services/locationFinds');
 const { createRouter, describeStep } = require('../src/services/locationFinds/routing');
+const { createGeocoder, namesMatch, splitParts } = require('../src/services/locationFinds/geocoder');
 
 const JAIPUR = { lat: 26.9124, lng: 75.7873 };
 
@@ -371,4 +372,84 @@ test('router rounds the start, converts the path for Leaflet and reports no-rout
 
   const none = createRouter({ fetchImpl: async () => ({ ok: true, json: async () => ({ code: 'NoRoute', routes: [] }) }) });
   await assert.rejects(none.route({ from: JAIPUR, to: JAIPUR, mode: 'drive' }), /No driving route/);
+});
+
+// --- place search ----------------------------------------------------------
+
+test('place names match on distinctive words, allowing small spelling slips', () => {
+  assert.equal(namesMatch('divyasree technopark', 'Divyashree Technopark'), true);
+  assert.equal(namesMatch('polaris school of technology', 'School of Engineering and Technology'), false);
+  assert.equal(namesMatch('Koramangala', 'Koramangala'), true);
+  assert.deepEqual(splitParts('bangalore , karnataka, , Bangalore, polaris school'), ['bangalore', 'karnataka', 'polaris school']);
+});
+
+// Photon features for a fake search service.
+const feature = (name, type, lat, lng, countrycode = 'IN') => ({
+  properties: { name, type, countrycode }, geometry: { coordinates: [lng, lat] },
+});
+
+function fakePhoton(table) {
+  return async (url) => {
+    const q = new URL(url).searchParams.get('q').toLowerCase();
+    const key = Object.keys(table).find((k) => q === k) ?? Object.keys(table).find((k) => q.startsWith(k));
+    return { ok: true, json: async () => ({ features: key ? table[key] : [] }) };
+  };
+}
+
+test('place search finds the specific part near the city and says what it could not place', async () => {
+  const geocoder = createGeocoder({
+    nominatim: async () => null,
+    googleApiKey: '',
+    photonUrl: 'https://photon.test',
+    fetchImpl: fakePhoton({
+      bangalore: [feature('Bengaluru', 'city', 12.97, 77.59)],
+      karnataka: [feature('Karnataka', 'state', 14.95, 75.79)],
+      'divyashree bengaluru': [feature('Divyashree Technopark', 'locality', 12.968, 77.724)],
+      divyashree: [feature('Divyashree', 'locality', 9.96, 76.3)],
+      'polaris school of technology': [feature('School of Engineering and Technology', 'house', 12.64, 77.44)],
+    }),
+  });
+  const place = await geocoder.geocode('bangalore , karnataka, divyashree, polaris school of technology');
+  assert.equal(place.label, 'Divyashree Technopark, Bengaluru');
+  assert.equal(place.lat, 12.968);
+  assert.equal(place.approximate, true);
+  assert.deepEqual(place.unmatched, ['polaris school of technology']);
+});
+
+test('place search prefers India and keeps the typed text as the label for a nearby hit', async () => {
+  const india = createGeocoder({
+    nominatim: async () => ({ label: 'Starbucks, Bengaluru, Karnataka', lat: 12.99, lng: 77.69 }),
+    googleApiKey: '',
+    fetchImpl: async () => { throw new Error('not used'); },
+  });
+  const mall = await india.geocode('Phoenix Marketcity Bangalore');
+  assert.equal(mall.label, 'Phoenix Marketcity Bangalore');
+  assert.equal(mall.approximate, false);
+
+  const abroad = createGeocoder({
+    nominatim: async () => null,
+    googleApiKey: '',
+    photonUrl: 'https://photon.test',
+    fetchImpl: fakePhoton({ whitefield: [feature('Whitefield', 'city', 44.37, -71.61, 'US'), feature('Whitefield', 'district', 12.97, 77.75)] }),
+  });
+  const area = await abroad.geocode('Whitefield');
+  assert.equal(area.lat, 12.97);
+});
+
+test('place search falls back to OpenStreetMap search when Photon is unreachable', async () => {
+  const answers = {
+    bangalore: { label: 'Bengaluru, Karnataka', lat: 12.97, lng: 77.59 },
+    karnataka: { label: 'Karnataka', lat: 14.95, lng: 75.79 },
+    'divyashree, bengaluru': { label: 'Divyashree Technopark, Bengaluru, Karnataka', lat: 12.968, lng: 77.724 },
+  };
+  const geocoder = createGeocoder({
+    nominatim: async (q) => answers[q.toLowerCase()] || null,
+    nominatimGapMs: 0,
+    googleApiKey: '',
+    photonUrl: 'https://photon.test',
+    fetchImpl: async () => { throw new TypeError('fetch failed'); },
+  });
+  const place = await geocoder.geocode('bangalore, karnataka, divyashree');
+  assert.equal(place.lat, 12.968);
+  assert.equal(place.approximate, false);
 });
